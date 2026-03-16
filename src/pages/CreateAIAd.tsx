@@ -1,11 +1,16 @@
+// src/pages/CreateAIAd.tsx
+
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Send, Upload, CheckCircle2 } from 'lucide-react';
-import { api } from '../services/api';
+import { supabase } from '../utils/supabaseClient'; // Make sure this path is correct
+import { v4 as uuidv4 } from 'uuid'; // npm install uuid @types/uuid
 
 export const CreateAIAd = () => {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
+
   const [formData, setFormData] = useState({
     clientName: '',
     brandName: '',
@@ -16,17 +21,86 @@ export const CreateAIAd = () => {
     budget: ''
   });
 
+  const [productImage, setProductImage] = useState<File | null>(null); // State for the selected image file
+  const [uploadingImage, setUploadingImage] = useState(false); // State for image upload progress
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setSubmissionError(null);
+
+    let imageUrl: string | null = null; // To store the URL of the uploaded image
+
     try {
-      await api.generateAIAd(formData);
-      setSubmitted(true);
-    } catch (error) {
-      console.error('Error submitting AI ad request:', error);
-      alert('Failed to submit request. Please try again.');
+      // --- Step 1: Upload Image to Supabase Storage (if a file is selected) ---
+      if (productImage) {
+        setUploadingImage(true);
+        const fileExtension = productImage.name.split('.').pop();
+        const fileName = `${uuidv4()}.${fileExtension}`; // Generate a unique filename
+        const filePath = `product-ad-images/${fileName}`; // Path inside your bucket (e.g., 'product-ad-images/image.jpg')
+
+        const { error: uploadError } = await supabase.storage
+          .from('ai-ad-client-assets') // <--- YOUR SUPABASE BUCKET NAME HERE (e.g., 'product-images')
+          .upload(filePath, productImage, {
+            cacheControl: '3600', // Cache for 1 hour
+            upsert: false,        // Don't overwrite existing files
+          });
+
+        if (uploadError) {
+          throw uploadError;
+        }
+
+        // Get the public URL of the uploaded image
+        const { data: publicUrlData } = supabase.storage
+          .from('ai-ad-client-assets') // <--- YOUR SUPABASE BUCKET NAME HERE
+          .getPublicUrl(filePath);
+
+        if (publicUrlData) {
+          imageUrl = publicUrlData.publicUrl;
+        } else {
+          throw new Error('Could not get public URL for uploaded image after upload.');
+        }
+        setUploadingImage(false);
+      }
+
+      // --- Step 2: Insert Form Data (including image URL if available) to Supabase Database ---
+      const { error: dbError } = await supabase
+        .from('ai_ad_requests') // The name of your new Supabase table
+        .insert([
+          {
+            client_name: formData.clientName,
+            brand_name: formData.brandName,
+            client_email: formData.email,
+            ad_type: formData.adType,
+            description: formData.description,
+            deadline: formData.deadline || null, // Ensure deadline is null if empty string
+            budget: formData.budget,
+            product_image_url: imageUrl, // Store the uploaded image's public URL
+          },
+        ]);
+
+      if (dbError) {
+        throw dbError; // Propagate the error to the catch block
+      }
+
+      console.log('Supabase insertion successful. Setting `submitted` state to true.'); // Console log for debugging
+      setSubmitted(true); // <--- THIS WILL NOW SHOW THE SUCCESS MESSAGE!
+      
+      // Clear form data on successful submission
+      setFormData({
+        clientName: '', brandName: '', email: '', adType: 'Product Ad',
+        description: '', deadline: '', budget: ''
+      });
+      setProductImage(null); // Clear selected image
+      console.log('AI Ad Request submitted successfully to Supabase!');
+
+    } catch (error: any) {
+      console.error('Error submitting AI ad request:', error.message || error);
+      setSubmissionError(error.message || 'An unknown error occurred.');
+      alert('Failed to submit request. Please try again.'); // Keep alert for immediate feedback
     } finally {
       setLoading(false);
+      setUploadingImage(false); // Ensure this is reset even if upload failed
     }
   };
 
@@ -35,6 +109,15 @@ export const CreateAIAd = () => {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setProductImage(e.target.files[0]);
+    } else {
+      setProductImage(null);
+    }
+  };
+
+  // --- Part 1: SUCCESS MESSAGE RENDERING HERE ---
   if (submitted) {
     return (
       <div className="pt-32 pb-32 px-6 min-h-screen flex items-center justify-center">
@@ -59,6 +142,7 @@ export const CreateAIAd = () => {
     );
   }
 
+  // --- Main Form Rendering (only if not submitted) ---
   return (
     <div className="pt-32 pb-32 px-6">
       <div className="max-w-4xl mx-auto">
@@ -150,7 +234,8 @@ export const CreateAIAd = () => {
                 name="deadline"
                 value={formData.deadline}
                 onChange={handleChange}
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-6 py-4 outline-none focus:border-gold/50 transition-all"
+                // --- Part 3: Datepicker Visibility Fix ---
+                className="w-full bg-white/10 border border-white/30 rounded-xl px-6 py-4 outline-none focus:border-gold/50 transition-all text-white"
               />
             </div>
             <div className="space-y-2">
@@ -166,21 +251,51 @@ export const CreateAIAd = () => {
             </div>
           </div>
 
-          <div className="p-8 border-2 border-dashed border-white/10 rounded-2xl flex flex-col items-center justify-center gap-4 hover:border-gold/30 transition-all cursor-pointer group">
+          {/* --- Part 2: Image Upload Field --- */}
+          {/* The actual hidden file input element */}
+          <input
+            type="file"
+            id="productImageUpload"
+            name="productImage"
+            accept="image/png, image/jpeg, image/webp" // Specify accepted file types
+            onChange={handleImageChange}
+            style={{ display: 'none' }} // Hide the default file input
+          />
+
+          {/* The clickable UI for the file input. Now linked via htmlFor */}
+          <label htmlFor="productImageUpload" className="p-8 border-2 border-dashed border-white/10 rounded-2xl flex flex-col items-center justify-center gap-4 hover:border-gold/30 transition-all cursor-pointer group">
             <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-gold/10 transition-all">
               <Upload size={24} className="text-muted group-hover:text-gold" />
             </div>
-            <p className="text-xs font-bold uppercase tracking-widest text-muted group-hover:text-gold">Upload Product Image</p>
-            <p className="text-[10px] text-muted/50">PNG, JPG up to 10MB</p>
-          </div>
+            <p className="text-xs font-bold uppercase tracking-widest text-muted group-hover:text-gold">
+              {productImage ? `Selected: ${productImage.name}` : 'Upload Product Image'}
+            </p>
+            <p className="text-[10px] text-muted/50">PNG, JPG, WEBP up to 10MB</p>
+            {productImage && (
+              <img
+                src={URL.createObjectURL(productImage)} // Display a preview of the selected image
+                alt="Selected Product"
+                className="mt-4 max-w-full h-auto rounded-lg"
+                style={{ maxHeight: '150px' }}
+              />
+            )}
+          </label>
 
           <button 
             type="submit"
-            disabled={loading}
+            disabled={loading || uploadingImage} // Disable button if loading or uploading image
             className="gold-button w-full flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? 'Submitting...' : 'Submit Request'} <Send size={16} />
+            {(loading || uploadingImage) ? 'Submitting...' : 'Submit Request'} <Send size={16} />
           </button>
+
+          {/* Display submission error message to the user */}
+          {submissionError && (
+            <p style={{ color: 'red', marginTop: '10px', textAlign: 'center' }}>
+              Error: {submissionError}
+            </p>
+          )}
+
         </form>
       </div>
     </div>

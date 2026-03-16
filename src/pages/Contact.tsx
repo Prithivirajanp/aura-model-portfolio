@@ -1,36 +1,69 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Phone, MapPin, Send, CheckCircle2 } from 'lucide-react';
-import { api } from '../services/api';
+//import { api } from '../services/api';//
+// import { api } from '../services/api'; // <--- We no longer need this if submitting directly to Supabase
+import { supabase } from '../utils/supabaseClient'; // Adjust path as needed
 
 export const Contact = () => {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+    // We'll also add a state for potential error messages to give better feedback
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    subject: 'General Inquiry',
-    message: ''
+    name: '',       // Corresponds to sender_name in Supabase
+    email: '',       // Corresponds to sender_email in Supabase
+    subject: 'General Inquiry',   // Corresponds to subject in Supabase
+    message: ''       // Corresponds to message in Supabase
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setSubmissionError(null); // Clear previous errors
     try {
-      await api.submitContact(formData);
+      // Direct Supabase insertion
+      const { error } = await supabase
+        .from('contact_messages') // Your Supabase table name for contact messages
+        .insert([
+          {
+            sender_name: formData.name,      // Map frontend 'name' to backend 'sender_name'
+            sender_email: formData.email,    // Map frontend 'email' to backend 'sender_email'
+            subject: formData.subject,
+            message: formData.message,
+            // If you have a recipient_profile_id column and need to link it, add it here:
+            // recipient_profile_id: 'some-uuid-here',
+          },
+        ]);
+              if (error) {
+        throw error; // Throw the error so it's caught by the catch block
+      }
+
       setSubmitted(true);
-    } catch (error) {
-      console.error('Error submitting contact form:', error);
+      // Clear form data on successful submission
+      setFormData({
+        name: '',
+        email: '',
+        subject: 'General Inquiry',
+        message: ''
+      });
+      console.log('Message successfully submitted to Supabase!');
+
+      } catch (error: any) { // Use 'any' for error type if not strictly defined
+      console.error('Error submitting contact form:', error.message || error);
+      // Set the error message to display to the user
+      setSubmissionError(error.message || 'An unknown error occurred.');
+      // Original alert for immediate feedback, but the error state is better for UI
       alert('Failed to send message. Please try again.');
     } finally {
       setLoading(false);
     }
   };
-
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
+
 
   if (submitted) {
     return (
