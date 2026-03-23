@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Hero } from '../components/Hero';
 import { PortfolioCard } from '../components/PortfolioCard';
@@ -7,20 +7,27 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Play, Sparkles, Video, Instagram, Zap } from 'lucide-react';
 import { api } from '../services/api';
 
+
+
+
 export const Home = () => {
   const [projects, setProjects] = useState<Project[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
+  const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [projectsData, brandsData] = await Promise.all([
+        const [projectsData, brandsData, profileData] = await Promise.all([
           api.getProjects(),
-          api.getBrands()
+          api.getBrands(),
+          api.getProfile()
         ]);
         setProjects(projectsData);
         setBrands(brandsData);
+        setProfile(profileData);
       } catch (error) {
         console.error('Error fetching data:', error);
       } finally {
@@ -30,6 +37,19 @@ export const Home = () => {
 
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (videoRef.current) {
+      // Explicitly tell the browser to load and play the video when the profile updates
+      videoRef.current.load();
+      const playPromise = videoRef.current.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(error => {
+          console.log("Autoplay prevents execution, user must interact first:", error);
+        });
+      }
+    }
+  }, [profile?.home_video]);
 
   return (
     <div className="pt-0">
@@ -41,15 +61,24 @@ export const Home = () => {
           <p className="text-center text-[10px] uppercase tracking-[0.4em] text-muted mb-12">
             Featured Collaborations
           </p>
-          <div className="flex flex-wrap justify-center items-center gap-12 md:gap-24 opacity-40 grayscale hover:grayscale-0 transition-all duration-700">
+          <div className="flex flex-wrap justify-center items-center gap-12 md:gap-24">
             {brands.map(brand => (
-              <img 
-                key={brand.id} 
-                src={brand.logo} 
-                alt={brand.name} 
-                className="h-8 md:h-12 w-auto object-contain"
-                referrerPolicy="no-referrer"
-              />
+              <div
+                key={brand.id}
+                className="relative group cursor-pointer flex items-center justify-center grayscale opacity-50 hover:grayscale-0 hover:opacity-100 transition-all duration-700"
+              >
+                <img
+                  src={brand.logo}
+                  alt={brand.name}
+                  className="h-16 md:h-24 max-w-[200px] object-contain group-hover:scale-105 group-hover:opacity-30 group-hover:blur-[1px] transition-all duration-700"
+                  referrerPolicy="no-referrer"
+                />
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-visible">
+                  <span className="text-xs md:text-sm font-bold uppercase tracking-widest text-gold px-6 py-2 bg-black/80 backdrop-blur-md rounded-full border border-white/10 opacity-0 scale-90 translate-y-4 group-hover:scale-100 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500 drop-shadow-xl whitespace-nowrap">
+                    {brand.name}
+                  </span>
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -83,7 +112,7 @@ export const Home = () => {
       {/* AI Advertisement Section */}
       <section className="py-32 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-1/2 h-full bg-gold/5 blur-[120px] rounded-full -translate-y-1/2 translate-x-1/2" />
-        
+
         <div className="max-w-7xl mx-auto px-6 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
             <motion.div
@@ -137,21 +166,15 @@ export const Home = () => {
               className="relative aspect-square rounded-2xl overflow-hidden glass p-4"
             >
               <div className="absolute inset-0 bg-gradient-to-br from-gold/20 to-transparent opacity-50 z-10 pointer-events-none" />
-              <video 
-                autoPlay 
-                muted 
-                loop 
+              <video
+                ref={videoRef}
+                src={profile?.home_video || "https://assets.mixkit.co/videos/preview/mixkit-fashion-model-posing-in-a-gold-dress-34411-large.mp4"}
+                autoPlay
+                muted
+                loop
                 playsInline
                 className="w-full h-full object-cover rounded-xl opacity-60 group-hover:opacity-100 transition-opacity duration-700"
-              >
-                <source src="https://assets.mixkit.co/videos/preview/mixkit-fashion-model-posing-in-a-gold-dress-34411-large.mp4" type="video/mp4" />
-                Your browser does not support the video tag.
-              </video>
-              <div className="absolute inset-0 flex items-center justify-center z-20">
-                <div className="w-20 h-20 rounded-full bg-gold/90 flex items-center justify-center text-bg shadow-2xl shadow-gold/40 cursor-pointer hover:scale-110 transition-transform duration-300">
-                  <Play size={32} fill="currentColor" />
-                </div>
-              </div>
+              />
             </motion.div>
           </div>
         </div>

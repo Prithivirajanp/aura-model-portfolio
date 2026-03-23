@@ -8,6 +8,7 @@ import { CreateAIAd } from './pages/CreateAIAd';
 import { ModelProfile } from './pages/ModelProfile';
 import { Gallery } from './pages/Gallery';
 import { Contact } from './pages/Contact';
+import { Admin } from './pages/Admin';
 import { AnimatePresence, motion } from 'framer-motion';
 
 // Scroll to top on route change
@@ -26,7 +27,7 @@ const Footer = () => (
         <h2 className="font-serif text-3xl font-bold gold-gradient tracking-tighter mb-4">AURA</h2>
         <p className="text-muted text-xs font-light tracking-widest uppercase">Luxury Faces. Powerful Stories.</p>
       </div>
-      
+
       <div className="flex gap-12 text-center md:text-left">
         <div className="space-y-4">
           <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-gold">Navigation</p>
@@ -77,6 +78,7 @@ const AnimatedRoutes = () => {
         <Route path="/model" element={<PageTransition><ModelProfile /></PageTransition>} />
         <Route path="/gallery" element={<PageTransition><Gallery /></PageTransition>} />
         <Route path="/contact" element={<PageTransition><Contact /></PageTransition>} />
+        <Route path="/admin" element={<PageTransition><Admin /></PageTransition>} />
       </Routes>
     </AnimatePresence>
   );

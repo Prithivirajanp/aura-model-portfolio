@@ -1,22 +1,60 @@
 import { Project, Brand } from '../types';
+import { supabase } from '../lib/supabase';
 
 export const api = {
   async getProjects(): Promise<Project[]> {
-    const response = await fetch('/api/projects');
-    if (!response.ok) throw new Error('Failed to fetch projects');
-    return response.json();
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*')
+      .order('id', { ascending: false });
+
+    if (error) throw new Error(error.message);
+    return data as Project[];
   },
 
   async getProject(id: string): Promise<Project> {
-    const response = await fetch(`/api/projects/${id}`);
-    if (!response.ok) throw new Error('Failed to fetch project');
-    return response.json();
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*')
+      .eq('id', id)
+      .single();
+
+    if (error) throw new Error(error.message);
+    return data as Project;
+  },
+
+  async getGallery(): Promise<any[]> {
+    const { data, error } = await supabase
+      .from('gallery')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) throw new Error(error.message);
+    return data || [];
   },
 
   async getBrands(): Promise<Brand[]> {
-    const response = await fetch('/api/brands');
-    if (!response.ok) throw new Error('Failed to fetch brands');
-    return response.json();
+    const { data, error } = await supabase
+      .from('brands')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) throw new Error(error.message);
+    return data || [];
+  },
+
+  async getProfile(): Promise<any> {
+    const { data, error } = await supabase
+      .from('model_profile')
+      .select('*')
+      .limit(1)
+      .single();
+
+    // Return null if empty, we will handle default UI on the frontend
+    if (error && error.code !== 'PGRST116') {
+      throw new Error(error.message);
+    }
+    return data;
   },
 
   async submitContact(data: any): Promise<{ success: boolean; message: string }> {

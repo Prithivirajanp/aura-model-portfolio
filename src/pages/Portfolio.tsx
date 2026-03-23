@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { PortfolioCard } from '../components/PortfolioCard';
-import { Project } from '../types';
+import { Project, MOCK_PROJECTS } from '../types';
 import { api } from '../services/api';
 
 const categories = ['All', 'TV Ads', 'Fashion', 'Jewelry Ads', 'Clothing Ads', 'Commercials'];
@@ -17,7 +17,8 @@ export const Portfolio = () => {
         const data = await api.getProjects();
         setProjects(data);
       } catch (error) {
-        console.error('Error fetching projects:', error);
+        console.warn('API fetch failed, falling back to mock data.', error);
+        setProjects(MOCK_PROJECTS);
       } finally {
         setLoading(false);
       }

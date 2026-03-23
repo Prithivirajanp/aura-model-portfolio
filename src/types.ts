@@ -60,6 +60,42 @@ export const MOCK_PROJECTS: Project[] = [
     thumbnail: 'https://picsum.photos/seed/beauty/800/1000',
     description: 'Global campaign for the organic skincare line.',
   },
+  {
+    id: '5',
+    title: 'Super Bowl Spot',
+    brand: 'AutoMotive',
+    category: 'TV Ads',
+    year: '2024',
+    thumbnail: 'https://picsum.photos/seed/tvads/800/1000',
+    description: 'High-energy national TV advertisement broadcast.',
+  },
+  {
+    id: '6',
+    title: 'Winter Essentials',
+    brand: 'Urban Outfitters',
+    category: 'Clothing Ads',
+    year: '2024',
+    thumbnail: 'https://picsum.photos/seed/clothing/800/1000',
+    description: 'Showcasing the new winter wardrobe collection.',
+  },
+  {
+    id: '1',
+    title: 'N°5 L’EAU Campaign',
+    brand: 'Chanel',
+    category: 'Fashion',
+    year: '2024',
+    thumbnail: 'https://picsum.photos/seed/chanel-ad/800/1000',
+    description: 'A cinematic exploration of the iconic N°5 fragrance for a new generation.',
+  },
+  {
+    id: '1',
+    title: 'N°5 L’EAU Campaign',
+    brand: 'Chanel',
+    category: 'Fashion',
+    year: '2024',
+    thumbnail: 'https://picsum.photos/seed/chanel-ad/800/1000',
+    description: 'A cinematic exploration of the iconic N°5 fragrance for a new generation.',
+  },
 ];
 
 export const MOCK_BRANDS: Brand[] = [
